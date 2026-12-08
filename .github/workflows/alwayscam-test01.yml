@@ -1,4 +1,4 @@
-name: Gen5W AlwaysCam Test02
+name: Gen5W AlwaysCam Test03
 'on':
   workflow_dispatch: {}
   push:
@@ -55,7 +55,7 @@ jobs:
         mkdir -p alwayscam-test01
         cd alwayscam-test01
         cat > AndroidManifest.xml <<'ALWAYSCAM_FILE_0_END'
-        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="gen5w.alwayscam" android:versionCode="2" android:versionName="0.1.1-test02">
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="gen5w.alwayscam" android:versionCode="3" android:versionName="0.1.2-test03">
          <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
          <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
          <uses-permission android:name="android.permission.GET_TASKS"/>
@@ -82,17 +82,20 @@ jobs:
          static final String PREF="alwayscam_test";
          @Override public void onCreate(Bundle b){super.onCreate(b); final android.content.SharedPreferences p=getSharedPreferences(PREF,0);
           LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(24,18,24,18);root.setBackgroundColor(0xff17232e);
-          TextView title=new TextView(this);title.setText("Gen5W AlwaysCam  |  TEST 02");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
+          TextView title=new TextView(this);title.setText("Gen5W AlwaysCam  |  TEST 03");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
           TextView note=new TextView(this);note.setText("정차 전용 · P단 및 주차브레이크 필수\n순정 카메라를 닫고 카메라별 영상을 시험하세요. 주행/기어변경/원격주차 금지.");note.setTextColor(0xffffd28a);note.setTextSize(16);root.addView(note);
           final CheckBox projection=new CheckBox(this);projection.setText("폰 프로젝션에서 표시 (AA / CP) — 설정 저장만");projection.setChecked(p.getBoolean("projection",false));projection.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener(){public void onCheckedChanged(CompoundButton v,boolean x){p.edit().putBoolean("projection",x).commit();}});root.addView(projection);
           final TextView state=new TextView(this);state.setTextColor(Color.WHITE);state.setTextSize(16);state.setText("카메라 장치 확인 버튼을 눌러주세요.");root.addView(state);
           final Button check=new Button(this);check.setText("카메라 API 장치 수 확인 (영상 실행 안 함)");check.setOnClickListener(new View.OnClickListener(){public void onClick(View v){check.setEnabled(false);new Thread(new Runnable(){public void run(){String s;try{int n=Camera.getNumberOfCameras();StringBuilder out=new StringBuilder("Camera API 장치 수: "+n);for(int id=0;id<n;id++){try{Camera.CameraInfo info=new Camera.CameraInfo();Camera.getCameraInfo(id,info);out.append("\nID ").append(id).append(": facing=").append(info.facing).append(", orientation=").append(info.orientation);}catch(Throwable err){out.append("\nID ").append(id).append(": ").append(err.getClass().getSimpleName());}}s=out.toString();}catch(Throwable e){s="Camera API 오류: "+e.getClass().getSimpleName();}final String result=s;Log.i(TAG,result);runOnUiThread(new Runnable(){public void run(){state.setText(result);check.setEnabled(true);}});}}).start();}});root.addView(check);
-          for(int idx=0;idx<3;idx++){final int id=idx;Button probe=new Button(this);probe.setText("Camera ID "+id+" 영상 테스트 (8초)");probe.setOnClickListener(new View.OnClickListener(){public void onClick(View v){new AlertDialog.Builder(MainActivity.this).setTitle("정차 전용 카메라 테스트").setMessage("P단과 주차브레이크를 설정하고 순정 카메라를 닫으세요. 테스트 중 주행, 기어 변경, 순정 카메라 조작, 원격주차를 하지 마세요. 영상은 저장하지 않습니다.").setNegativeButton("취소",null).setPositiveButton("확인",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){stopService(new Intent(MainActivity.this,PreviewService.class));Intent in=new Intent(MainActivity.this,CameraProbeActivity.class);in.putExtra("id",id);startActivity(in);}}).show();}});root.addView(probe);}
+          for(int idx=0;idx<3;idx++){final int id=idx;Button probe=new Button(this);probe.setText("Camera ID "+id+" 프레임 분석 (8초)");probe.setOnClickListener(new View.OnClickListener(){public void onClick(View v){new AlertDialog.Builder(MainActivity.this).setTitle("정차 전용 카메라 테스트").setMessage("P단과 주차브레이크를 설정하고 순정 카메라를 닫으세요. 테스트 중 주행, 기어 변경, 순정 카메라 조작, 원격주차를 하지 마세요. 영상은 저장하지 않습니다.").setNegativeButton("취소",null).setPositiveButton("확인",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){stopService(new Intent(MainActivity.this,PreviewService.class));Intent in=new Intent(MainActivity.this,CameraProbeActivity.class);in.putExtra("id",id);startActivity(in);}}).show();}});root.addView(probe);}
           Button start=new Button(this);start.setText("정차 상태에서 45초 위젯 테스트 시작");start.setOnClickListener(new View.OnClickListener(){public void onClick(View v){new AlertDialog.Builder(MainActivity.this).setTitle("정차 테스트 확인").setMessage("P단 및 주차브레이크를 설정했습니까? 테스트 중 기어를 변경하거나 주행하지 마세요. 실제 영상은 표시되지 않습니다.").setNegativeButton("취소",null).setPositiveButton("확인",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){startService(new Intent(MainActivity.this,PreviewService.class));state.setText("순정 지도 화면으로 이동하세요. 위젯은 최대 45초 동안만 표시됩니다.");}}).show();}});root.addView(start);
           Button stop=new Button(this);stop.setText("위젯 끄기");stop.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopService(new Intent(MainActivity.this,PreviewService.class));state.setText("위젯 종료 요청");}});root.addView(stop);
           Button reset=new Button(this);reset.setText("위젯 위치 초기화");reset.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopService(new Intent(MainActivity.this,PreviewService.class));p.edit().remove("x").remove("y").commit();state.setText("위치 초기화 완료");}});root.addView(reset);
+          results=new TextView(this);results.setTextColor(Color.WHITE);results.setTextSize(15);root.addView(results);
           ScrollView scroll=new ScrollView(this);scroll.addView(root);setContentView(scroll);
          }
+         private TextView results;
+         @Override protected void onResume(){super.onResume();if(results!=null){android.content.SharedPreferences p=getSharedPreferences(PREF,0);StringBuilder b=new StringBuilder("최근 프레임 분석 결과");for(int i=0;i<3;i++)b.append("\nID ").append(i).append(": ").append(p.getString("result03_"+i,"미실행"));results.setText(b.toString());}}
         }
         ALWAYSCAM_FILE_1_END
         cat > PreviewService.java <<'ALWAYSCAM_FILE_2_END'
@@ -126,31 +129,39 @@ jobs:
         import android.app.Activity;
         import android.os.*;
         import android.hardware.Camera;
+        import android.graphics.*;
         import android.view.*;
         import android.widget.*;
-        import android.graphics.Color;
         import android.util.Log;
+        import java.io.ByteArrayOutputStream;
         import java.util.concurrent.atomic.AtomicBoolean;
         
         public class CameraProbeActivity extends Activity implements SurfaceHolder.Callback {
          private static final AtomicBoolean BUSY=new AtomicBoolean(false);
          private final Handler ui=new Handler();
-         private HandlerThread thread;
-         private Handler worker;
-         private Camera cam;
-         private int id;
-         private TextView state;
-         private volatile boolean stopped=false;
-         private boolean started=false;
-         private final Runnable timeout=new Runnable(){public void run(){stopProbe("time limit");finish();}};
+         private HandlerThread thread; private Handler worker; private Camera cam;
+         private int id,w,h,format,frames,changed; private int lastHash; private boolean haveHash;
+         private TextView state; private ImageView decoded;
+         private volatile boolean stopped=false; private boolean started=false;
+         private volatile String summary="시작 대기";
+         private final Runnable timeout=new Runnable(){public void run(){stopProbe("8초 종료");finish();}};
+         private final Runnable arm=new Runnable(){public void run(){if(!stopped&&cam!=null){try{cam.setOneShotPreviewCallback(callback);}catch(Throwable e){report("callback error "+e.getClass().getSimpleName());}}}};
          @Override public void onCreate(Bundle b){
           super.onCreate(b);id=getIntent().getIntExtra("id",-1);
           LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.BLACK);
-          state=new TextView(this);state.setTextColor(Color.WHITE);state.setTextSize(19);state.setText("Camera ID "+id+" · 정차 전용");root.addView(state);
-          SurfaceView surface=new SurfaceView(this);root.addView(surface,new LinearLayout.LayoutParams(-1,0,1));surface.getHolder().addCallback(this);
-          Button close=new Button(this);close.setText("즉시 종료");close.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopProbe("manual stop");finish();}});root.addView(close);setContentView(root);
+          state=new TextView(this);state.setTextColor(Color.WHITE);state.setTextSize(17);state.setText("Camera ID "+id+" · 정차 전용");root.addView(state);
+          LinearLayout split=new LinearLayout(this);split.setOrientation(0);
+          LinearLayout left=new LinearLayout(this);left.setOrientation(1);
+          TextView lt=new TextView(this);lt.setText("순정 API Surface 출력");lt.setTextColor(Color.WHITE);left.addView(lt);
+          SurfaceView surface=new SurfaceView(this);left.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
+          LinearLayout right=new LinearLayout(this);right.setOrientation(1);
+          TextView rt=new TextView(this);rt.setText("콜백 데이터 변환 (지원 형식만)");rt.setTextColor(Color.WHITE);right.addView(rt);
+          decoded=new ImageView(this);decoded.setScaleType(ImageView.ScaleType.FIT_CENTER);right.addView(decoded,new LinearLayout.LayoutParams(-1,0,1));
+          split.addView(left,new LinearLayout.LayoutParams(0,-1,1));split.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+          root.addView(split,new LinearLayout.LayoutParams(-1,0,1));
+          Button close=new Button(this);close.setText("즉시 종료");close.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopProbe("수동 종료");finish();}});root.addView(close);setContentView(root);surface.getHolder().addCallback(this);
          }
-         private void report(final String msg){Log.i(MainActivity.TAG,"ID "+id+" "+msg);ui.post(new Runnable(){public void run(){if(!stopped&&!isFinishing())state.setText("ID "+id+" · "+msg);}});}
+         private void report(final String msg){if(stopped)return;summary=msg;Log.i(MainActivity.TAG,"ID "+id+" "+msg);ui.post(new Runnable(){public void run(){if(!stopped&&!isFinishing())state.setText("ID "+id+" · "+msg);}});}
          @Override public void surfaceCreated(final SurfaceHolder holder){
           if(started||stopped)return;
           if(!BUSY.compareAndSet(false,true)){report("이전 카메라 정리 중");finish();return;}
@@ -160,26 +171,57 @@ jobs:
            try{
             if(stopped)return;
             int n=Camera.getNumberOfCameras();if(id<0||id>=n)throw new IllegalArgumentException("invalid camera ID");
-            Camera.CameraInfo info=new Camera.CameraInfo();Camera.getCameraInfo(id,info);
-            report("facing="+info.facing+" orientation="+info.orientation+" · opening");
-            if(stopped)return;
             cam=Camera.open(id);if(cam==null)throw new IllegalStateException("Camera.open returned null");
             if(stopped){releaseCamera();return;}
             Camera.Parameters params=cam.getParameters();Camera.Size size=params.getPreviewSize();
-            if(size!=null)report("preview size "+size.width+"x"+size.height);
+            if(size==null)throw new IllegalStateException("missing preview size");
+            w=size.width;h=size.height;format=params.getPreviewFormat();
+            report("size="+w+"x"+h+" format="+format+"; frames=0");
+            cam.setErrorCallback(new Camera.ErrorCallback(){public void onError(int error,Camera c){report("Camera error "+error);ui.post(new Runnable(){public void run(){stopProbe("카메라 오류");finish();}});}});
             if(stopped){releaseCamera();return;}
-            cam.setPreviewDisplay(holder);
-            cam.startPreview();
+            cam.setPreviewDisplay(holder);cam.startPreview();
             if(stopped){releaseCamera();return;}
-            report("preview started; waiting for frame");
-            cam.setOneShotPreviewCallback(new Camera.PreviewCallback(){public void onPreviewFrame(byte[] data,Camera c){if(!stopped)report("FRAME OK · "+(data==null?0:data.length)+" bytes (not saved)");}});
+            report("size="+w+"x"+h+" format="+format+"; preview started; frames=0");
+            arm.run();
            }catch(Throwable e){report("ERROR "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage()));Log.w(MainActivity.TAG,"camera probe error",e);releaseCamera();}
           }});
          }
+         private final Camera.PreviewCallback callback=new Camera.PreviewCallback(){public void onPreviewFrame(byte[] data,Camera c){
+          if(stopped)return;
+          try{
+           if(data==null||data.length==0){report("empty callback; frames="+frames);return;}
+           frames++;
+           long pixels=(long)w*h;boolean nv21=format==ImageFormat.NV21&&w%2==0&&h%2==0&&data.length==pixels*3/2;
+           boolean yuy2=format==ImageFormat.YUY2&&w%2==0&&h%2==0&&data.length==pixels*2;
+           int min=255,max=0,hash=1,count=0;long sum=0;
+           int limit=nv21?(int)pixels:yuy2?data.length:data.length;
+           int stride=Math.max(1,limit/4096);if(yuy2&&stride%2!=0)stride++;
+           for(int i=0;i<limit;i+=stride){int v=data[i]&255;min=Math.min(min,v);max=Math.max(max,v);sum+=v;hash=31*hash+v;count++;}
+           if(haveHash&&hash!=lastHash)changed++;lastHash=hash;haveHash=true;
+           String mode=nv21?"NV21":yuy2?"YUY2":"RAW";
+           String result=w+"x"+h+" fmt="+format+" "+mode+" bytes="+data.length+" frames="+frames+" changes="+changed+" "+((nv21||yuy2)?"Y":"raw")+"="+min+".."+max+" avg="+(sum/Math.max(1,count));
+           if((nv21||yuy2)&&pixels<=4000000&&max>min&&!stopped){
+            try{
+             ByteArrayOutputStream out=new ByteArrayOutputStream();
+             YuvImage y=new YuvImage(data,format,w,h,null);
+             if(y.compressToJpeg(new Rect(0,0,w,h),65,out)){
+              BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=4;
+              final Bitmap image=BitmapFactory.decodeByteArray(out.toByteArray(),0,out.size(),o);
+              if(image!=null)ui.post(new Runnable(){public void run(){if(!stopped&&!isFinishing())decoded.setImageBitmap(image);else image.recycle();}});
+              result+=" decode="+(image!=null?"OK":"null");
+             }else result+=" decode=false";
+            }catch(Throwable e){result+=" decode="+e.getClass().getSimpleName();}
+           }else result+=" decode=skip";
+           report(result);
+          }catch(Throwable e){report("frame analysis error "+e.getClass().getSimpleName());}
+          finally{if(!stopped&&worker!=null)worker.postDelayed(arm,650);}
+         }};
          private void releaseCamera(){if(cam!=null){try{cam.setPreviewCallback(null);}catch(Throwable ignored){}try{cam.stopPreview();}catch(Throwable ignored){}try{cam.release();}catch(Throwable ignored){}cam=null;}}
          private void stopProbe(String why){
-          if(stopped)return;stopped=true;ui.removeCallbacks(timeout);Log.i(MainActivity.TAG,"ID "+id+" closing: "+why);
-          if(worker!=null){worker.post(new Runnable(){public void run(){try{releaseCamera();}finally{BUSY.set(false);thread.quitSafely();Log.i(MainActivity.TAG,"ID "+id+" released");}}});}
+          if(stopped)return;stopped=true;ui.removeCallbacks(timeout);if(decoded!=null)decoded.setImageDrawable(null);
+          getSharedPreferences(MainActivity.PREF,0).edit().putString("result03_"+id,summary+" / "+why).commit();
+          Log.i(MainActivity.TAG,"ID "+id+" closing: "+why+" / "+summary);
+          if(worker!=null){worker.removeCallbacks(arm);worker.post(new Runnable(){public void run(){try{releaseCamera();}finally{BUSY.set(false);thread.quitSafely();Log.i(MainActivity.TAG,"ID "+id+" released");}}});}
          }
          @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int height){}
          @Override public void surfaceDestroyed(SurfaceHolder h){stopProbe("surface destroyed");}
@@ -221,7 +263,7 @@ jobs:
         id=gen5w.alwayscam
         name=Gen5W AlwaysCam Test
         type=application
-        package-version=0.1.1
+        package-version=0.1.2
         short-desc=Stationary camera API preview diagnostic
         os=NEEV.KOR.0000.V039.001.260902
         models=any
@@ -231,14 +273,14 @@ jobs:
         package=gen5w.alwayscam
         component=gen5w.alwayscam/.MainActivity
         INI
-        (cd build/package && zip -q -r ../usb/packages/gen5w-alwayscam-test02.zip NEMESIS.data app)
-        printf '[nemesis]\nversion=1.0\ntype=install\npath=packages/gen5w-alwayscam-test02.zip\n' > build/usb/NEMESIS.data
-        (cd build/usb && zip -q -r ../Gen5W-AlwaysCam-Test02-USB.zip NEMESIS.data packages)
+        (cd build/package && zip -q -r ../usb/packages/gen5w-alwayscam-test03.zip NEMESIS.data app)
+        printf '[nemesis]\nversion=1.0\ntype=install\npath=packages/gen5w-alwayscam-test03.zip\n' > build/usb/NEMESIS.data
+        (cd build/usb && zip -q -r ../Gen5W-AlwaysCam-Test03-USB.zip NEMESIS.data packages)
         ALWAYSCAM_FILE_3_END
         cat > README-KO.txt <<'ALWAYSCAM_FILE_4_END'
-        Gen5W AlwaysCam Test02 / 0.1.1
+        Gen5W AlwaysCam Test03 / 0.1.2
         P단 및 주차브레이크 설정 후 정차 전용 테스트. 순정 카메라 화면을 닫고 ID 0,1,2를 각각 실행.
-        영상은 저장하지 않음. 위젯 영상 출력, 기어 자동 감지, 검색 화면, 호출바 우선순위, AA/CP 연동은 미검증.
+        프레임 형식/크기/샘플 변화량 확인. 정확한 NV21/YUY2 크기일 때만 메모리에서 변환하며 영상 저장 없음. 종료 후 문자 결과 저장. 위젯 영상 출력, 기어 자동 감지, 검색 화면, 호출바 우선순위, AA/CP 연동은 미검증.
         각 카메라 시험은 8초 제한, 화면 이탈 또는 종료 시 카메라 해제 요청. 드라이버 응답 지연 가능.
         TEST01 임시키 설치분은 삭제 후 설치해야 할 수 있음. 이후 고정 서명 사용.
         ALWAYSCAM_SIGNING_BUNDLE 필수. 지정 인증서 SHA256 불일치 시 빌드 실패.
@@ -247,11 +289,11 @@ jobs:
         bash build.sh
     - uses: actions/upload-artifact@v4
       with:
-        name: Gen5W-AlwaysCam-Test02-USB
-        path: alwayscam-test01/build/Gen5W-AlwaysCam-Test02-USB.zip
+        name: Gen5W-AlwaysCam-Test03-USB
+        path: alwayscam-test01/build/Gen5W-AlwaysCam-Test03-USB.zip
         if-no-files-found: error
     - uses: actions/upload-artifact@v4
       with:
-        name: Gen5W-AlwaysCam-Test02-APK
+        name: Gen5W-AlwaysCam-Test03-APK
         path: alwayscam-test01/build/package/app/AlwaysCam.apk
         if-no-files-found: error

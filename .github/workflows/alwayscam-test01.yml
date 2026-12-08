@@ -1,4 +1,4 @@
-name: Gen5W AlwaysCam Test01
+name: Gen5W AlwaysCam Test02
 'on':
   workflow_dispatch: {}
   push:
@@ -45,20 +45,24 @@ jobs:
     - name: Build and verify API 19 APK and NEMESIS USB bundle
       shell: bash
       env:
-        ALWAYSCAM_KEYSTORE_B64: ${{ secrets.ALWAYSCAM_KEYSTORE_B64 }}
-        ALWAYSCAM_STORE_PASS: ${{ secrets.ALWAYSCAM_STORE_PASS }}
-        ALWAYSCAM_KEY_PASS: ${{ secrets.ALWAYSCAM_KEY_PASS }}
+        ALWAYSCAM_SIGNING_BUNDLE: ${{ secrets.ALWAYSCAM_SIGNING_BUNDLE }}
       run: |
         set -euo pipefail
+        if [[ -z "${ALWAYSCAM_SIGNING_BUNDLE:-}" ]]; then
+          echo '::error::Register ALWAYSCAM_SIGNING_BUNDLE in repository Actions secrets. Temporary signing is disabled.'
+          exit 1
+        fi
         mkdir -p alwayscam-test01
         cd alwayscam-test01
         cat > AndroidManifest.xml <<'ALWAYSCAM_FILE_0_END'
-        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="gen5w.alwayscam" android:versionCode="1" android:versionName="0.1.0-test01">
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="gen5w.alwayscam" android:versionCode="2" android:versionName="0.1.1-test02">
          <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
          <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
          <uses-permission android:name="android.permission.GET_TASKS"/>
+         <uses-permission android:name="android.permission.CAMERA"/>
          <application android:label="Gen5W AlwaysCam Test" android:theme="@android:style/Theme.Holo.NoActionBar" android:allowBackup="false">
           <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+          <activity android:name=".CameraProbeActivity" android:exported="false"/>
           <service android:name=".PreviewService" android:exported="false"/>
          </application>
         </manifest>
@@ -78,11 +82,12 @@ jobs:
          static final String PREF="alwayscam_test";
          @Override public void onCreate(Bundle b){super.onCreate(b); final android.content.SharedPreferences p=getSharedPreferences(PREF,0);
           LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(24,18,24,18);root.setBackgroundColor(0xff17232e);
-          TextView title=new TextView(this);title.setText("Gen5W AlwaysCam  |  TEST 01");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
-          TextView note=new TextView(this);note.setText("정차 전용 진단 · 실제 카메라 영상 없음\nP단 및 주차브레이크 설정 후 테스트하세요. 45초 후 자동 종료.");note.setTextColor(0xffffd28a);note.setTextSize(16);root.addView(note);
+          TextView title=new TextView(this);title.setText("Gen5W AlwaysCam  |  TEST 02");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
+          TextView note=new TextView(this);note.setText("정차 전용 · P단 및 주차브레이크 필수\n순정 카메라를 닫고 카메라별 영상을 시험하세요. 주행/기어변경/원격주차 금지.");note.setTextColor(0xffffd28a);note.setTextSize(16);root.addView(note);
           final CheckBox projection=new CheckBox(this);projection.setText("폰 프로젝션에서 표시 (AA / CP) — 설정 저장만");projection.setChecked(p.getBoolean("projection",false));projection.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener(){public void onCheckedChanged(CompoundButton v,boolean x){p.edit().putBoolean("projection",x).commit();}});root.addView(projection);
           final TextView state=new TextView(this);state.setTextColor(Color.WHITE);state.setTextSize(16);state.setText("카메라 장치 확인 버튼을 눌러주세요.");root.addView(state);
-          final Button check=new Button(this);check.setText("카메라 API 장치 수 확인 (영상 실행 안 함)");check.setOnClickListener(new View.OnClickListener(){public void onClick(View v){check.setEnabled(false);new Thread(new Runnable(){public void run(){String s;try{s="Camera API 장치 수: "+Camera.getNumberOfCameras();}catch(Throwable e){s="Camera API 오류: "+e.getClass().getSimpleName();}final String result=s;Log.i(TAG,result);runOnUiThread(new Runnable(){public void run(){state.setText(result);check.setEnabled(true);}});}}).start();}});root.addView(check);
+          final Button check=new Button(this);check.setText("카메라 API 장치 수 확인 (영상 실행 안 함)");check.setOnClickListener(new View.OnClickListener(){public void onClick(View v){check.setEnabled(false);new Thread(new Runnable(){public void run(){String s;try{int n=Camera.getNumberOfCameras();StringBuilder out=new StringBuilder("Camera API 장치 수: "+n);for(int id=0;id<n;id++){try{Camera.CameraInfo info=new Camera.CameraInfo();Camera.getCameraInfo(id,info);out.append("\nID ").append(id).append(": facing=").append(info.facing).append(", orientation=").append(info.orientation);}catch(Throwable err){out.append("\nID ").append(id).append(": ").append(err.getClass().getSimpleName());}}s=out.toString();}catch(Throwable e){s="Camera API 오류: "+e.getClass().getSimpleName();}final String result=s;Log.i(TAG,result);runOnUiThread(new Runnable(){public void run(){state.setText(result);check.setEnabled(true);}});}}).start();}});root.addView(check);
+          for(int idx=0;idx<3;idx++){final int id=idx;Button probe=new Button(this);probe.setText("Camera ID "+id+" 영상 테스트 (8초)");probe.setOnClickListener(new View.OnClickListener(){public void onClick(View v){new AlertDialog.Builder(MainActivity.this).setTitle("정차 전용 카메라 테스트").setMessage("P단과 주차브레이크를 설정하고 순정 카메라를 닫으세요. 테스트 중 주행, 기어 변경, 순정 카메라 조작, 원격주차를 하지 마세요. 영상은 저장하지 않습니다.").setNegativeButton("취소",null).setPositiveButton("확인",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){stopService(new Intent(MainActivity.this,PreviewService.class));Intent in=new Intent(MainActivity.this,CameraProbeActivity.class);in.putExtra("id",id);startActivity(in);}}).show();}});root.addView(probe);}
           Button start=new Button(this);start.setText("정차 상태에서 45초 위젯 테스트 시작");start.setOnClickListener(new View.OnClickListener(){public void onClick(View v){new AlertDialog.Builder(MainActivity.this).setTitle("정차 테스트 확인").setMessage("P단 및 주차브레이크를 설정했습니까? 테스트 중 기어를 변경하거나 주행하지 마세요. 실제 영상은 표시되지 않습니다.").setNegativeButton("취소",null).setPositiveButton("확인",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){startService(new Intent(MainActivity.this,PreviewService.class));state.setText("순정 지도 화면으로 이동하세요. 위젯은 최대 45초 동안만 표시됩니다.");}}).show();}});root.addView(start);
           Button stop=new Button(this);stop.setText("위젯 끄기");stop.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopService(new Intent(MainActivity.this,PreviewService.class));state.setText("위젯 종료 요청");}});root.addView(stop);
           Button reset=new Button(this);reset.setText("위젯 위치 초기화");reset.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopService(new Intent(MainActivity.this,PreviewService.class));p.edit().remove("x").remove("y").commit();state.setText("위치 초기화 완료");}});root.addView(reset);
@@ -116,34 +121,108 @@ jobs:
          @Override public IBinder onBind(Intent i){return null;}
         }
         ALWAYSCAM_FILE_2_END
+        cat > CameraProbeActivity.java <<'ALWAYSCAM_PROBE_END'
+        package gen5w.alwayscam;
+        import android.app.Activity;
+        import android.os.*;
+        import android.hardware.Camera;
+        import android.view.*;
+        import android.widget.*;
+        import android.graphics.Color;
+        import android.util.Log;
+        import java.util.concurrent.atomic.AtomicBoolean;
+        
+        public class CameraProbeActivity extends Activity implements SurfaceHolder.Callback {
+         private static final AtomicBoolean BUSY=new AtomicBoolean(false);
+         private final Handler ui=new Handler();
+         private HandlerThread thread;
+         private Handler worker;
+         private Camera cam;
+         private int id;
+         private TextView state;
+         private volatile boolean stopped=false;
+         private boolean started=false;
+         private final Runnable timeout=new Runnable(){public void run(){stopProbe("time limit");finish();}};
+         @Override public void onCreate(Bundle b){
+          super.onCreate(b);id=getIntent().getIntExtra("id",-1);
+          LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.BLACK);
+          state=new TextView(this);state.setTextColor(Color.WHITE);state.setTextSize(19);state.setText("Camera ID "+id+" · 정차 전용");root.addView(state);
+          SurfaceView surface=new SurfaceView(this);root.addView(surface,new LinearLayout.LayoutParams(-1,0,1));surface.getHolder().addCallback(this);
+          Button close=new Button(this);close.setText("즉시 종료");close.setOnClickListener(new View.OnClickListener(){public void onClick(View v){stopProbe("manual stop");finish();}});root.addView(close);setContentView(root);
+         }
+         private void report(final String msg){Log.i(MainActivity.TAG,"ID "+id+" "+msg);ui.post(new Runnable(){public void run(){if(!stopped&&!isFinishing())state.setText("ID "+id+" · "+msg);}});}
+         @Override public void surfaceCreated(final SurfaceHolder holder){
+          if(started||stopped)return;
+          if(!BUSY.compareAndSet(false,true)){report("이전 카메라 정리 중");finish();return;}
+          started=true;thread=new HandlerThread("AlwaysCamProbe");thread.start();worker=new Handler(thread.getLooper());
+          ui.postDelayed(timeout,8000);
+          worker.post(new Runnable(){public void run(){
+           try{
+            if(stopped)return;
+            int n=Camera.getNumberOfCameras();if(id<0||id>=n)throw new IllegalArgumentException("invalid camera ID");
+            Camera.CameraInfo info=new Camera.CameraInfo();Camera.getCameraInfo(id,info);
+            report("facing="+info.facing+" orientation="+info.orientation+" · opening");
+            if(stopped)return;
+            cam=Camera.open(id);if(cam==null)throw new IllegalStateException("Camera.open returned null");
+            if(stopped){releaseCamera();return;}
+            Camera.Parameters params=cam.getParameters();Camera.Size size=params.getPreviewSize();
+            if(size!=null)report("preview size "+size.width+"x"+size.height);
+            if(stopped){releaseCamera();return;}
+            cam.setPreviewDisplay(holder);
+            cam.startPreview();
+            if(stopped){releaseCamera();return;}
+            report("preview started; waiting for frame");
+            cam.setOneShotPreviewCallback(new Camera.PreviewCallback(){public void onPreviewFrame(byte[] data,Camera c){if(!stopped)report("FRAME OK · "+(data==null?0:data.length)+" bytes (not saved)");}});
+           }catch(Throwable e){report("ERROR "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage()));Log.w(MainActivity.TAG,"camera probe error",e);releaseCamera();}
+          }});
+         }
+         private void releaseCamera(){if(cam!=null){try{cam.setPreviewCallback(null);}catch(Throwable ignored){}try{cam.stopPreview();}catch(Throwable ignored){}try{cam.release();}catch(Throwable ignored){}cam=null;}}
+         private void stopProbe(String why){
+          if(stopped)return;stopped=true;ui.removeCallbacks(timeout);Log.i(MainActivity.TAG,"ID "+id+" closing: "+why);
+          if(worker!=null){worker.post(new Runnable(){public void run(){try{releaseCamera();}finally{BUSY.set(false);thread.quitSafely();Log.i(MainActivity.TAG,"ID "+id+" released");}}});}
+         }
+         @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int height){}
+         @Override public void surfaceDestroyed(SurfaceHolder h){stopProbe("surface destroyed");}
+         @Override protected void onPause(){stopProbe("activity paused");super.onPause();if(!isFinishing())finish();}
+         @Override protected void onDestroy(){stopProbe("activity destroyed");super.onDestroy();}
+        }
+        ALWAYSCAM_PROBE_END
         cat > build.sh <<'ALWAYSCAM_FILE_3_END'
         #!/usr/bin/env bash
         set -euo pipefail
         SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK missing}}
         BT="$SDK/build-tools/35.0.0"; JAR="$SDK/platforms/android-35/android.jar"
         mkdir -p build/classes build/dex build/package/app build/usb/packages
-        javac -source 7 -target 7 -bootclasspath "$JAR" -d build/classes MainActivity.java PreviewService.java
+        javac -source 7 -target 7 -bootclasspath "$JAR" -d build/classes MainActivity.java PreviewService.java CameraProbeActivity.java
         "$BT/d8" --min-api 19 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
         "$BT/aapt" package -f -M AndroidManifest.xml -I "$JAR" -F build/unsigned.apk
         (cd build/dex && zip -q ../unsigned.apk classes.dex)
         "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-        if [[ -n "${ALWAYSCAM_KEYSTORE_B64:-}" ]]; then
-          printf '%s' "$ALWAYSCAM_KEYSTORE_B64" | base64 -d > build/signing.jks
-          : "${ALWAYSCAM_STORE_PASS:?}" "${ALWAYSCAM_KEY_PASS:?}"
-        else
-          keytool -genkeypair -keystore build/signing.jks -storepass android -keypass android -alias alwayscam -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=AlwaysCam Test' -storetype JKS
-          export ALWAYSCAM_STORE_PASS=android ALWAYSCAM_KEY_PASS=android
+        KEY_B64="${ALWAYSCAM_SIGNING_BUNDLE%:*}"
+        export AC_KEY_PASS="${ALWAYSCAM_SIGNING_BUNDLE##*:}"
+        test -n "$KEY_B64" && test -n "$AC_KEY_PASS" && test "$KEY_B64" != "$ALWAYSCAM_SIGNING_BUNDLE"
+        echo "::add-mask::$KEY_B64"
+        echo "::add-mask::$AC_KEY_PASS"
+        umask 077
+        printf '%s' "$KEY_B64" | base64 -d > build/signing.p12
+        trap 'rm -f build/signing.p12' EXIT
+        EXPECTED=a6818722255939bde2efd5edf68cb08203766eb1c93eb0c9de80a6006c0a8798
+        ACTUAL=$(keytool -exportcert -alias alwayscam -keystore build/signing.p12 -storepass:env AC_KEY_PASS | sha256sum | cut -d ' ' -f 1)
+        if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+          echo '::error::AlwaysCam certificate mismatch. Refusing to sign.'
+          exit 1
         fi
-        "$BT/apksigner" sign --ks build/signing.jks --ks-key-alias alwayscam --ks-pass env:ALWAYSCAM_STORE_PASS --key-pass env:ALWAYSCAM_KEY_PASS --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 19 --out build/package/app/AlwaysCam.apk build/aligned.apk
-        "$BT/apksigner" verify --verbose --min-sdk-version 19 build/package/app/AlwaysCam.apk
+        "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias alwayscam --ks-pass env:AC_KEY_PASS --key-pass env:AC_KEY_PASS --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 19 --out build/package/app/AlwaysCam.apk build/aligned.apk
+        "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 19 build/package/app/AlwaysCam.apk | tee build/signature-verification.txt
+        grep -F "$EXPECTED" build/signature-verification.txt
         cat > build/package/NEMESIS.data <<'INI'
         [nemesis]
         version=1.1
         id=gen5w.alwayscam
         name=Gen5W AlwaysCam Test
         type=application
-        package-version=0.1.0
-        short-desc=Stationary diagnostic only; no live video
+        package-version=0.1.1
+        short-desc=Stationary camera API preview diagnostic
         os=NEEV.KOR.0000.V039.001.260902
         models=any
         [app.0]
@@ -152,31 +231,27 @@ jobs:
         package=gen5w.alwayscam
         component=gen5w.alwayscam/.MainActivity
         INI
-        (cd build/package && zip -q -r ../usb/packages/gen5w-alwayscam-test01.zip NEMESIS.data app)
-        printf '[nemesis]\nversion=1.0\ntype=install\npath=packages/gen5w-alwayscam-test01.zip\n' > build/usb/NEMESIS.data
-        (cd build/usb && zip -q -r ../Gen5W-AlwaysCam-Test01-USB.zip NEMESIS.data packages)
+        (cd build/package && zip -q -r ../usb/packages/gen5w-alwayscam-test02.zip NEMESIS.data app)
+        printf '[nemesis]\nversion=1.0\ntype=install\npath=packages/gen5w-alwayscam-test02.zip\n' > build/usb/NEMESIS.data
+        (cd build/usb && zip -q -r ../Gen5W-AlwaysCam-Test02-USB.zip NEMESIS.data packages)
         ALWAYSCAM_FILE_3_END
         cat > README-KO.txt <<'ALWAYSCAM_FILE_4_END'
-        Gen5W AlwaysCam Test01 / 0.1.0
-        실제 영상 표시 없는 정차 전용 위젯/카메라 API 진단 프로토타입.
-        P단 및 주차브레이크 설정. 테스트 중 기어 변경/주행/원격주차 금지.
-        앱에서 카메라 API 장치 수 확인 -> 45초 위젯 테스트 시작 -> 순정 지도 이동.
-        위젯 표시 여부 및 길게 눌러 위치 이동 확인. 앱 재진입 후 위젯 끄기.
-        현재 지도 Activity 이름 기반 임시 게이트. 검색/경로 내부 상태, 기어, 호출바, AA/CP 영상 연동 미검증.
-        AA/CP 옵션은 설정 저장만; 자동 시작 없음. 실제 영상 및 카메라 제어 없음.
-        빌드: GitHub 저장소 .github/workflows/alwayscam-test01.yml 파일을 만들고 제공된 YML 전체를 붙여넣어 커밋. Actions 실행 또는 Run workflow. 성공 시 Artifacts에서 USB 번들 ZIP을 받아 내부 Gen5W-AlwaysCam-Test01-USB.zip 압축 해제. USB 루트에 NEMESIS.data, packages 폴더 복사.
-        기존 NEMESIS 패키지 설치 방식 사용. 설치 후 My Packages에서 Gen5W AlwaysCam Test 실행.
-        빌드에는 Android SDK 35, build-tools 35.0.0, Java 17 필요. API 19 대상, v1 서명 검증. 기본 임시 서명은 빌드마다 달라지므로 업데이트용 영구 서명은 아직 설정되지 않음. 동일 키 업데이트를 원하면 ALWAYSCAM_KEYSTORE_B64, ALWAYSCAM_STORE_PASS, ALWAYSCAM_KEY_PASS secrets 설정(별칭 alwayscam).
-        USB 진단 v0.02는 별도의 USB 세션에서 실행. 두 USB 패키지를 같은 루트에 합치지 말 것.
+        Gen5W AlwaysCam Test02 / 0.1.1
+        P단 및 주차브레이크 설정 후 정차 전용 테스트. 순정 카메라 화면을 닫고 ID 0,1,2를 각각 실행.
+        영상은 저장하지 않음. 위젯 영상 출력, 기어 자동 감지, 검색 화면, 호출바 우선순위, AA/CP 연동은 미검증.
+        각 카메라 시험은 8초 제한, 화면 이탈 또는 종료 시 카메라 해제 요청. 드라이버 응답 지연 가능.
+        TEST01 임시키 설치분은 삭제 후 설치해야 할 수 있음. 이후 고정 서명 사용.
+        ALWAYSCAM_SIGNING_BUNDLE 필수. 지정 인증서 SHA256 불일치 시 빌드 실패.
+        USB 번들 내 ZIP을 풀어 NEMESIS.data와 packages 폴더를 USB 루트에 복사.
         ALWAYSCAM_FILE_4_END
         bash build.sh
     - uses: actions/upload-artifact@v4
       with:
-        name: Gen5W-AlwaysCam-Test01-USB
-        path: alwayscam-test01/build/Gen5W-AlwaysCam-Test01-USB.zip
+        name: Gen5W-AlwaysCam-Test02-USB
+        path: alwayscam-test01/build/Gen5W-AlwaysCam-Test02-USB.zip
         if-no-files-found: error
     - uses: actions/upload-artifact@v4
       with:
-        name: Gen5W-AlwaysCam-Test01-APK
+        name: Gen5W-AlwaysCam-Test02-APK
         path: alwayscam-test01/build/package/app/AlwaysCam.apk
         if-no-files-found: error

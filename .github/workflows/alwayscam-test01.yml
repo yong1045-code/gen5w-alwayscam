@@ -8,15 +8,26 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
     - uses: actions/setup-java@v4
       with:
         distribution: temurin
         java-version: '17'
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v3
     - name: Install Android SDK components
-      run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      shell: bash
+      run: |
+        set -euo pipefail
+        command -v sdkmanager
+        sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK missing}}"
+        test -f "$SDK/platforms/android-35/android.jar"
+        for tool in aapt d8 zipalign apksigner; do
+          test -x "$SDK/build-tools/35.0.0/$tool"
+        done
     - name: Build and verify API 19 APK and NEMESIS USB bundle
       shell: bash
       env:
